@@ -23,17 +23,25 @@ public interface IKidsnoteService
         CancellationToken cancellationToken = default);
 }
 
-public sealed class KidsnoteService : IKidsnoteService, IDisposable
+public sealed class KidsnoteService : IKidsnoteService
 {
-    private readonly IKidsnoteClient _kidsnoteClient;
+    private readonly Func<CancellationToken, Task<IKidsnoteClient>> _getClient;
     private readonly IFileSystem _fileSystem;
-    private readonly SemaphoreSlim _indexLock = new(1, 1);
+    // Separate sessions can open the same child and report concurrently.
+    private static readonly SemaphoreSlim[] ReportLocks = Enumerable.Range(0, 32)
+        .Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+    private static readonly SemaphoreSlim _indexLock = new(1, 1);
 
     public KidsnoteService(
         IKidsnoteClient kidsnoteClient,
         [FromKeyedServices(nameof(KidsnoteService))] IFileSystem fileSystem)
+        : this(_ => Task.FromResult(kidsnoteClient), fileSystem)
     {
-        _kidsnoteClient = kidsnoteClient;
+    }
+
+    internal KidsnoteService(Func<CancellationToken, Task<IKidsnoteClient>> getClient, IFileSystem fileSystem)
+    {
+        _getClient = getClient;
         _fileSystem = fileSystem;
     }
 
@@ -49,6 +57,20 @@ public sealed class KidsnoteService : IKidsnoteService, IDisposable
                 "알림장 번호는 0보다 커야 합니다.");
         }
 
+        var gate = ReportLocks[reportId % ReportLocks.Length];
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await ReadOrFetchReportAsync(reportId, childId, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<SingleReport> ReadOrFetchReportAsync(long reportId, long childId, CancellationToken cancellationToken)
+    {
         Func<Paths, string> reportPath =
             paths => paths.KidsReportFile(childId, reportId);
 
@@ -57,14 +79,17 @@ public sealed class KidsnoteService : IKidsnoteService, IDisposable
             var savedReport = await _fileSystem.ReadJsonAsync<SingleReport>(
                 reportPath,
                 cancellationToken);
+            ValidateReport(savedReport, childId, reportId);
             await UpsertIndexAsync(childId, savedReport, cancellationToken);
             return savedReport;
         }
 
-        var report = await _kidsnoteClient.GetSingleReportAsync(
+        var client = await _getClient(cancellationToken);
+        var report = await client.GetSingleReportAsync(
             reportId,
             cancellationToken);
 
+        ValidateReport(report, childId, reportId);
         await _fileSystem.CreateDirectoryAsync(
             paths => paths.KidsReportFolder(childId),
             cancellationToken);
@@ -98,9 +123,10 @@ public sealed class KidsnoteService : IKidsnoteService, IDisposable
         }
     }
 
-    public void Dispose()
+    private static void ValidateReport(SingleReport report, long childId, long reportId)
     {
-        _indexLock.Dispose();
+        if (report.Child != childId || report.Id != reportId)
+            throw new InvalidDataException("요청한 아이의 알림장이 아닙니다.");
     }
 
     private async Task UpsertIndexAsync(
@@ -167,11 +193,10 @@ public sealed class KidsnoteService : IKidsnoteService, IDisposable
 
     public async IAsyncEnumerable<SingleReport> GetAllReportsAsync(long childId, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var client = _kidsnoteClient;
         string? next = null;
         do
         {
-            var reportsResponse = await client.GetReportsAsync(childId, next, cancellationToken: cancellationToken);
+            var reportsResponse = await GetPageAsync(childId, next, cancellationToken);
 
             var reports = await reportsResponse.Results
                 .Select(x => GetSingleReportAsync(x.Id, childId, cancellationToken))
@@ -183,5 +208,11 @@ public sealed class KidsnoteService : IKidsnoteService, IDisposable
             }
             next = reportsResponse.Next;
         } while (next != null);
+    }
+
+    internal async Task<ReportsResponse> GetPageAsync(long childId, string? next, CancellationToken token)
+    {
+        var client = await _getClient(token);
+        return await client.GetReportsAsync(childId, next, token);
     }
 }
