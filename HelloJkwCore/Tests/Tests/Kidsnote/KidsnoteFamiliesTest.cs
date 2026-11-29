@@ -16,9 +16,14 @@ public sealed class KidsnoteFamiliesTest
     public KidsnoteFamiliesTest()
     {
         var paths = new Paths(new PathMap { InMemory = new() { ["ParentPath"] = "/parents" } }, FileSystemType.InMemory);
-        files = new(paths, new Json([new StringIdTextJsonConverter<UserId>(id => new UserId(id))]));
-        families = new(files);
+        var serializer = new Json([new StringIdTextJsonConverter<UserId>(id => new UserId(id))]);
+        files = new(paths, serializer);
+        families = new(new KidsnoteJsonFileSystem(files, serializer, CreateEncryption()));
     }
+
+    private static KidsnoteEncryption CreateEncryption() => new(new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string> { ["Kidsnote:AuthEncrypt:Secret"] = "test-only" })
+        .Build());
 
     private KidsParent Family(AppUser user, string name) => new()
     {
@@ -104,15 +109,41 @@ public sealed class KidsnoteFamiliesTest
     }
 
     [Fact]
+    public async Task ReadsMixedFamilyFilesAndEncryptsOnlyOnWrite()
+    {
+        static string ParentPath(Paths paths) => $"{paths["ParentPath"]}/kidsnote.parent.json";
+        await files.WriteJsonAsync(ParentPath, Family(owner, "hong"));
+        var plaintext = await files.ReadTextAsync(ParentPath);
+
+        var other = new AppUser { Id = new UserId("other"), Roles = [UserRole.Kidsnote] };
+        await families.SaveAsync(other, Family(other, "soo"));
+        var loaded = await families.ReadAsync();
+        loaded.Select(family => family.Kids.Single().NicknameForUrl).Should().BeEquivalentTo("hong", "soo");
+        (await files.ReadTextAsync(ParentPath)).Should().Be(plaintext);
+
+        var current = loaded.Single(family => family.User == owner.Id);
+        await families.UpdateAsync(owner, current, family => family.Kids[0].NicknameForUrl = "kim");
+        var encrypted = await files.ReadTextAsync(ParentPath);
+        encrypted.Should().StartWith("\"kidsnote-encrypted:v1:");
+        (await families.ReadAsync()).Single(family => family.User == owner.Id).Kids[0].NicknameForUrl.Should().Be("kim");
+    }
+
+    [Fact]
     public void CredentialsRoundTripOnlyForTheirOwner()
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
-            { ["Kidsnote:AuthEncrypt:Secret"] = "test-only" }).Build();
-        var credentials = new KidsnoteCredentials(config);
+        var credentials = new KidsnoteCredentials(CreateEncryption());
         var login = new KidsnoteLoginRequest("kidsnote-id", "test-password");
         var encrypted = credentials.Protect(owner.Id, login);
         encrypted.Should().NotContain(login.Password);
         credentials.Open(owner.Id, encrypted).Should().Be(login);
         Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => credentials.Open(partner.Id, encrypted));
+    }
+
+    [Fact]
+    public void OpensCredentialsSavedBeforeFileEncryption()
+    {
+        const string encrypted = "AAECAwQFBgcICQoL+rD7pkkj49Ks1q0kUsj1kFak1Dt2IsDaiIjHvBXYHDDhSUT2dSAjUNIpgSCQKd0+8cNwCmHtLjMehS4lk60HDE/EmQ==";
+        var credentials = new KidsnoteCredentials(CreateEncryption());
+        credentials.Open(owner.Id, encrypted).Should().Be(new KidsnoteLoginRequest("kidsnote-id", "test-password"));
     }
 }

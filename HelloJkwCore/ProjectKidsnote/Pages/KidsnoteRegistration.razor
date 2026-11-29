@@ -30,6 +30,8 @@
     }
 
     <div class="registration-content">
+        <MudText Typo="Typo.body2" Class="muted">계정 정보, 가족 설정, 알림장 등 새로 저장하거나 업데이트하는 모든 키즈노트 데이터는 암호화해서 저장합니다.</MudText>
+
         @if (_error is not null)
         {
             <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>

@@ -1,7 +1,6 @@
 using Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ProjectKidsnote.Client;
 using ProjectKidsnote.Configuration;
 
 namespace ProjectKidsnote.Services;
@@ -18,6 +17,7 @@ public static class KidsnoteServiceCollectionExtensions
         services.AddSingleton<KidsnoteFamilies>();
         services.AddScoped<KidsnoteMenuState>();
         services.AddScoped<KidsnoteSessions>();
+        services.AddSingleton<KidsnoteEncryption>();
         services.AddSingleton<KidsnoteCredentials>();
         services.AddKeyedSingleton<IFileSystem>(
             nameof(KidsnoteService),
@@ -25,9 +25,9 @@ public static class KidsnoteServiceCollectionExtensions
             {
                 var kidsnoteOptions = provider.GetRequiredService<KidsnoteOptions>();
                 var fileSystemService = provider.GetRequiredService<IFileSystemService>();
-                return fileSystemService.GetFileSystem(
-                    kidsnoteOptions.FileSystemSelect,
-                    kidsnoteOptions.Path);
+                var files = fileSystemService.GetFileSystem(kidsnoteOptions.FileSystemSelect, kidsnoteOptions.Path);
+                return new KidsnoteJsonFileSystem(files, provider.GetRequiredService<ISerializer>(),
+                    provider.GetRequiredService<KidsnoteEncryption>());
             });
 
         return services;

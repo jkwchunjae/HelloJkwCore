@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using ProjectKidsnote;
 using ProjectKidsnote.Client;
 using ProjectKidsnote.Models.Reports;
@@ -14,6 +15,7 @@ public sealed class KidsnoteServiceTest
     private const long CenterId = 40;
 
     private readonly InMemoryFileSystem _fileSystem;
+    private readonly KidsnoteJsonFileSystem _encryptedFiles;
     private readonly Mock<IKidsnoteClient> _kidsnoteClient = new();
     private readonly KidsnoteService _service;
 
@@ -26,10 +28,13 @@ public sealed class KidsnoteServiceTest
                 [KidsnotePathType.ReportPath] = "/kidsnote/reports",
             },
         };
-        _fileSystem = new InMemoryFileSystem(
-            new Paths(paths, FileSystemType.InMemory),
-            new Json([]));
-        _service = new KidsnoteService(_kidsnoteClient.Object, _fileSystem);
+        var serializer = new Json([]);
+        _fileSystem = new InMemoryFileSystem(new Paths(paths, FileSystemType.InMemory), serializer);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string> { ["Kidsnote:AuthEncrypt:Secret"] = "test-only" })
+            .Build();
+        _encryptedFiles = new KidsnoteJsonFileSystem(_fileSystem, serializer, new KidsnoteEncryption(configuration));
+        _service = new KidsnoteService(_kidsnoteClient.Object, _encryptedFiles);
     }
 
     [Fact]
@@ -47,7 +52,11 @@ public sealed class KidsnoteServiceTest
             ChildId);
 
         result.Should().BeSameAs(report);
-        var savedReport = await _fileSystem.ReadJsonAsync<SingleReport>(
+        var reportFile = await _fileSystem.ReadTextAsync(paths => paths.KidsReportFile(ChildId, ReportId));
+        reportFile.Should().StartWith("\"kidsnote-encrypted:v1:").And.NotContain("Content");
+        var indexFile = await _fileSystem.ReadTextAsync(paths => paths.KidsReportRootFile(ChildId));
+        indexFile.Should().StartWith("\"kidsnote-encrypted:v1:").And.NotContain(report.DateWritten);
+        var savedReport = await _encryptedFiles.ReadJsonAsync<SingleReport>(
             paths => paths.KidsReportFile(ChildId, ReportId));
         savedReport.Id.Should().Be(ReportId);
         savedReport.Content.Should().Be(report.Content);
@@ -81,6 +90,12 @@ public sealed class KidsnoteServiceTest
         await _fileSystem.WriteJsonAsync(
             paths => paths.KidsReportFile(ChildId, ReportId),
             savedReport);
+        await _fileSystem.WriteJsonAsync(paths => paths.KidsReportRootFile(ChildId), new KidsnoteReportIndex
+        {
+            Reports = [new KidsnoteReportIndexItem { ReportId = ReportId, DateWritten = savedReport.DateWritten }],
+        });
+        var reportFile = await _fileSystem.ReadTextAsync(paths => paths.KidsReportFile(ChildId, ReportId));
+        var indexFile = await _fileSystem.ReadTextAsync(paths => paths.KidsReportRootFile(ChildId));
 
         var result = await _service.GetSingleReportAsync(
             ReportId,
@@ -94,11 +109,12 @@ public sealed class KidsnoteServiceTest
                 It.IsAny<CancellationToken>()),
             Times.Never);
 
-        var index = await _fileSystem.ReadJsonAsync<KidsnoteReportIndex>(
-            paths => paths.KidsReportRootFile(ChildId));
+        var index = await _service.GetReportIndexAsync(ChildId);
         index.Reports.Should().ContainSingle(item =>
             item.ReportId == ReportId &&
             item.DateWritten == savedReport.DateWritten);
+        (await _fileSystem.ReadTextAsync(paths => paths.KidsReportFile(ChildId, ReportId))).Should().Be(reportFile);
+        (await _fileSystem.ReadTextAsync(paths => paths.KidsReportRootFile(ChildId))).Should().Be(indexFile);
     }
 
     [Fact]
@@ -107,7 +123,7 @@ public sealed class KidsnoteServiceTest
         var response = new TaskCompletionSource<SingleReport>(TaskCreationOptions.RunContinuationsAsynchronously);
         _kidsnoteClient.Setup(c => c.GetSingleReportAsync(ReportId, It.IsAny<CancellationToken>()))
             .Returns(response.Task);
-        var otherSession = new KidsnoteService(_kidsnoteClient.Object, _fileSystem);
+        var otherSession = new KidsnoteService(_kidsnoteClient.Object, _encryptedFiles);
         var first = _service.GetSingleReportAsync(ReportId, ChildId);
         var second = otherSession.GetSingleReportAsync(ReportId, ChildId);
         response.SetResult(CreateReport());
