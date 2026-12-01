@@ -1,7 +1,7 @@
 <div
     class="kidsnote-report-header mb-4">
     <MudText Typo="Typo.h6" Class="kidsnote-heading kidsnote-report-header-title">
-        @Title 알림장
+        @Title @(Reports.All(report => report.ReportNote is null) ? "사진" : "알림장")
     </MudText>
     <MudStack
         Row="true"
@@ -68,7 +68,7 @@
 
     @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
-    [Parameter, EditorRequired] public List<SingleReport> Reports { get; set; } = [];
+    [Parameter, EditorRequired] public List<KidsnoteReportDisplay> Reports { get; set; } = [];
     [Parameter, EditorRequired] public KidsnoteReportIndex ReportIndex { get; set; } = null!;
     [Parameter] public bool CanNavigatePrevious { get; set; }
     [Parameter] public bool CanNavigateNext { get; set; }
@@ -76,7 +76,7 @@
     [Parameter, EditorRequired] public EventCallback OnPreviousRequested { get; set; }
     [Parameter, EditorRequired] public EventCallback OnNextRequested { get; set; }
     [Parameter, EditorRequired]
-    public EventCallback<(SingleReport Report, int ImageIndex)> OnOpenViewer { get; set; }
+    public EventCallback<(KidsnoteReportDisplay Report, int ImageIndex)> OnOpenViewer { get; set; }
     [Parameter] public RenderFragment? HeaderActions { get; set; }
 
     private bool _isCalendarOpen;

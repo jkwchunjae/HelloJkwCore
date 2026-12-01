@@ -273,14 +273,18 @@ public partial class KidsnoteRegistration
 
     private static IEnumerable<AccessTarget> AccessTargets(KidsParent family)
     {
-        yield return new AccessTarget(AccessKind.Manager, "공동 관리자", "가족 설정 변경 · 모든 알림장 열람",
-            "이 가족의 설정을 변경하고 모든 아이의 알림장을 볼 수 있어요.");
-        yield return new AccessTarget(AccessKind.Family, "가족 열람자", "가족의 모든 알림장 열람",
-            "이 가족의 모든 아이의 알림장을 볼 수 있어요.");
+        yield return new AccessTarget(AccessKind.Manager, "공동 관리자", "가족 설정 변경 · 모든 알림장과 사진 조회",
+            "이 가족의 설정을 변경하고 모든 아이의 알림장과 사진을 볼 수 있어요.");
+        yield return new AccessTarget(AccessKind.Family, "가족 알림장+사진 조회", "모든 아이에게 적용",
+            "이 가족의 모든 아이의 알림장과 사진을 볼 수 있어요.");
+        yield return new AccessTarget(AccessKind.FamilyPhotos, "가족 사진만 조회", "모든 아이에게 적용",
+            "이 가족의 모든 아이의 사진만 볼 수 있어요. 알림장+사진 조회 권한이 있으면 알림장도 볼 수 있어요.");
         foreach (var kid in family.Kids)
         {
-            yield return new AccessTarget(AccessKind.Child, $"{kid.Name} 열람자", $"{kid.Name}의 알림장만 열람",
-                $"{kid.Name}의 알림장만 볼 수 있어요.", kid.ChildId);
+            yield return new AccessTarget(AccessKind.Child, $"{kid.Name} 알림장+사진 조회", $"{kid.Name}에게만 적용",
+                $"{kid.Name}의 알림장과 사진을 볼 수 있어요.", kid.ChildId);
+            yield return new AccessTarget(AccessKind.ChildPhotos, $"{kid.Name} 사진만 조회", $"{kid.Name}에게만 적용",
+                $"{kid.Name}의 사진만 볼 수 있어요. 알림장+사진 조회 권한이 있으면 알림장도 볼 수 있어요.", kid.ChildId);
         }
     }
 
@@ -288,7 +292,10 @@ public partial class KidsnoteRegistration
     {
         AccessKind.Manager => family.Partners,
         AccessKind.Family => family.AllowedList,
-        _ => family.Kids.Single(kid => kid.ChildId == target.ChildId).AllowedList
+        AccessKind.FamilyPhotos => family.PhotoOnlyList,
+        AccessKind.Child => family.Kids.Single(kid => kid.ChildId == target.ChildId).AllowedList,
+        AccessKind.ChildPhotos => family.Kids.Single(kid => kid.ChildId == target.ChildId).PhotoOnlyList,
+        _ => throw new ArgumentOutOfRangeException(nameof(target))
     };
 
     private string MemberName(UserId id) =>
@@ -349,7 +356,7 @@ public partial class KidsnoteRegistration
         });
     }
 
-    private enum AccessKind { Manager, Family, Child }
+    private enum AccessKind { Manager, Family, FamilyPhotos, Child, ChildPhotos }
 
     private sealed record AccessTarget(AccessKind Kind, string Title, string Summary, string Description, long? ChildId = null)
     {

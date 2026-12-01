@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using ProjectKidsnote;
 using ProjectKidsnote.Client;
+using ProjectKidsnote.Models.Parents;
 using ProjectKidsnote.Models.Reports;
 using ProjectKidsnote.Services;
 
@@ -148,6 +149,19 @@ public sealed class KidsnoteServiceTest
 
         await Assert.ThrowsAsync<InvalidDataException>(() => _service.GetSingleReportAsync(ReportId, otherChild));
         (await _service.GetReportIndexAsync(otherChild)).Reports.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PhotoViewProjectsImagesWithoutNoteContentOrAuthor()
+    {
+        var report = CreateReport();
+        var photos = KidsnoteReportDisplay.ForAccess(report, KidsnoteReadAccess.PhotosOnly);
+        var full = KidsnoteReportDisplay.ForAccess(report, KidsnoteReadAccess.ReportsAndPhotos);
+
+        photos.AttachedImages.Should().Equal(report.AttachedImages);
+        photos.ReportNote.Should().BeNull();
+        full.ReportNote.Should().Be(new KidsnoteReportDisplay.Note(report.AuthorName, report.Content));
+        Assert.Throws<UnauthorizedAccessException>(() => KidsnoteReportDisplay.ForAccess(report, KidsnoteReadAccess.None));
     }
 
     private static SingleReport CreateReport()

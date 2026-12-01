@@ -17,7 +17,16 @@ internal class KidsParent
     public UserId User { get; init; } = default!;
     public long Revision { get; set; }
     public bool CanManage(UserId id) => User == id || Partners.Contains(id);
-    public bool CanRead(UserId id, Kid kid) => CanManage(id) || AllowedList.Contains(id) || kid.AllowedList.Contains(id);
+    public bool CanRead(UserId id, Kid kid) => GetReadAccess(id, kid) != KidsnoteReadAccess.None;
+
+    public KidsnoteReadAccess GetReadAccess(UserId id, Kid kid)
+    {
+        if (CanManage(id) || AllowedList.Contains(id) || kid.AllowedList.Contains(id))
+            return KidsnoteReadAccess.ReportsAndPhotos;
+        if (PhotoOnlyList.Contains(id) || kid.PhotoOnlyList.Contains(id))
+            return KidsnoteReadAccess.PhotosOnly;
+        return KidsnoteReadAccess.None;
+    }
     /// <summary>
     /// 위 User가 등록한 배우자.
     /// UserRole.Kidsnote 권한이 없어도 권한이 있는 것 처럼 동작한다.
@@ -36,7 +45,10 @@ internal class KidsParent
     /// 여기에 등록되면 내 모든 아이의 알림장을 읽을 수 있다.
     /// </summary>
     public List<UserId> AllowedList { get; set; } = new();
+    public List<UserId> PhotoOnlyList { get; init; } = [];
 }
+
+internal enum KidsnoteReadAccess { None, PhotosOnly, ReportsAndPhotos }
 
 /// <summary>
 /// 키즈노트 서비스 인증 정보
@@ -66,6 +78,7 @@ internal class Kid
     /// 이 아이를 볼 수 있는 사람 목록.
     /// </summary>
     public List<UserId> AllowedList { get; init; } = new();
+    public List<UserId> PhotoOnlyList { get; init; } = [];
 
     public long ChildId { get; init; }
     public string Name { get; init; } = "";

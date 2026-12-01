@@ -1,8 +1,19 @@
 <MudPaper Class="pa-4 mb-4 kidsnote-report" Elevation="1">
     <MudText Typo="Typo.body1" Class="kidsnote-report-meta">
-        @Report.DateWritten · @Report.ChildName · @Report.AuthorName
+        @Report.DateWritten · @Report.ChildName
+        @if (Report.ReportNote is { } note)
+        {
+            <text> · @note.AuthorName</text>
+        }
     </MudText>
-    <p class="kidsnote-content">@Report.Content</p>
+    @if (Report.ReportNote is { } reportNote)
+    {
+        <p class="kidsnote-content">@reportNote.Content</p>
+    }
+    else if (Report.AttachedImages.Count == 0)
+    {
+        <MudText Typo="Typo.body2">등록된 사진이 없습니다.</MudText>
+    }
 
     @if (Report.AttachedImages.Count > 0)
     {
@@ -28,6 +39,6 @@
 </MudPaper>
 
 @code {
-    [Parameter, EditorRequired] public SingleReport Report { get; set; } = null!;
+    [Parameter, EditorRequired] public KidsnoteReportDisplay Report { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback<int> OnImageSelected { get; set; }
 }

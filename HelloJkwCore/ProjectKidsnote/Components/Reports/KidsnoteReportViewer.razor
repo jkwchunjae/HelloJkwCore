@@ -8,7 +8,7 @@
     data-item-kind="@ItemKind"
     role="dialog"
     aria-modal="true"
-    aria-label="키즈노트 사진과 알림장 연속 보기"
+    aria-label="@(_currentReport.ReportNote is null ? "키즈노트 사진 연속 보기" : "키즈노트 사진과 알림장 연속 보기")"
     tabindex="-1"
     @onkeydown="HandleKeyDown">
     <header class="kidsnote-viewer-header">
@@ -35,13 +35,13 @@
                 src="@image.Original"
                 alt="@image.OriginalFileName" />
         }
-        else
+        else if (_currentReport.ReportNote is { } note)
         {
             <article class="kidsnote-viewer-text-scroll" tabindex="0">
                 <div class="kidsnote-viewer-report-meta">
-                    @_currentReport.DateWritten · @_currentReport.AuthorName
+                    @_currentReport.DateWritten · @note.AuthorName
                 </div>
-                <p class="kidsnote-viewer-report-content">@_currentReport.Content</p>
+                <p class="kidsnote-viewer-report-content">@note.Content</p>
             </article>
         }
     </div>

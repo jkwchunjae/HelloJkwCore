@@ -51,17 +51,19 @@ else
 @if (_viewer is { } viewer)
 {
     <KidsnoteReportViewer InitialReport="viewer.Report" InitialImageIndex="viewer.ImageIndex"
-        LoadAdjacentReport="AdjacentAsync" OnDateChanged="ViewerDateChanged" OnClosed="CloseViewer" />
+        CheckAccess="CheckAccessAsync" LoadAdjacentReport="AdjacentAsync"
+        OnDateChanged="ViewerDateChanged" OnClosed="CloseViewer" />
 }
 
 @code {
     [Parameter, EditorRequired] public AppUser Actor { get; set; } = null!;
     [Parameter, EditorRequired] public string Nicknames { get; set; } = "";
     [SupplyParameterFromQuery(Name = "date")] private string? RequestedDate { get; set; }
-    private sealed class Source(Kid kid, KidsnoteService reports)
+    private sealed class Source(Kid kid, KidsnoteService reports, KidsnoteReadAccess access)
     {
         public Kid Kid { get; } = kid;
         public KidsnoteService Reports { get; } = reports;
+        public KidsnoteReadAccess Access { get; } = access;
         public bool FirstPagePending = true;
         public bool HasMorePages => FirstPagePending || Next is not null;
         public string? CachedDate;
@@ -74,7 +76,7 @@ else
     private readonly Dictionary<long, Entry> _entries = [];
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationToken Token => _lifetime.Token;
-    private List<SingleReport> _shown = [];
+    private List<KidsnoteReportDisplay> _shown = [];
     private KidsnoteReportIndex _index = new();
     private string _title = "";
     private string? _error;
@@ -84,19 +86,20 @@ else
     private bool _initialized;
     private bool _datePending;
     private string? _lastRequestedDate;
-    private (SingleReport Report, int ImageIndex)? _viewer;
+    private (KidsnoteReportDisplay Report, int ImageIndex)? _viewer;
     private string? _viewerDate;
-    private List<(UserId Owner, long Child)> _authorized = [];
+    private List<(UserId Owner, long Child, KidsnoteReadAccess Access)> _authorized = [];
 
-    private async Task<List<(KidsParent Parent, Kid Kid)>> ResolveAsync()
+    private async Task<List<(KidsParent Parent, Kid Kid, KidsnoteReadAccess Access)>> ResolveAsync()
     {
         const string denied = "요청한 아이의 알림장을 조회할 권한이 없습니다.";
         var parents = await Families.ReadAsync();
-        var results = new List<(KidsParent Parent, Kid Kid)>();
+        var results = new List<(KidsParent Parent, Kid Kid, KidsnoteReadAccess Access)>();
         foreach (var name in Nicknames.Split('-').Distinct(StringComparer.Ordinal))
         {
-            var match = parents.SelectMany(p => p.Kids.Where(k => k.NicknameForUrl == name && p.CanRead(Actor.Id, k))
-                .Select(k => (Parent: p, Kid: k))).SingleOrDefault();
+            var match = parents.SelectMany(p => p.Kids.Where(k => k.NicknameForUrl == name)
+                .Select(k => (Parent: p, Kid: k, Access: p.GetReadAccess(Actor.Id, k))))
+                .SingleOrDefault(x => x.Access != KidsnoteReadAccess.None);
             if (match.Kid is null) throw new UnauthorizedAccessException(denied);
             results.Add(match);
         }
@@ -105,9 +108,20 @@ else
 
     private async Task CheckAccessAsync()
     {
-        var current = await ResolveAsync();
-        if (!_authorized.SequenceEqual(current.Select(x => (x.Parent.User, x.Kid.ChildId))))
-            throw new UnauthorizedAccessException("가족 설정이 변경되었습니다. 다시 접속해 주세요.");
+        try
+        {
+            var current = await ResolveAsync();
+            if (!_authorized.SequenceEqual(current.Select(x => (x.Parent.User, x.Kid.ChildId, x.Access))))
+                throw new UnauthorizedAccessException("열람 권한이 변경되었습니다. 페이지를 새로고침해 주세요.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _shown.Clear();
+            CloseViewer();
+            _error = ex.Message;
+            StateHasChanged();
+            throw;
+        }
     }
 
     protected override Task OnParametersSetAsync()
@@ -151,7 +165,7 @@ else
         _sources.Clear();
         _entries.Clear();
         var children = await ResolveAsync();
-        _authorized = children.Select(x => (x.Parent.User, x.Kid.ChildId)).ToList();
+        _authorized = children.Select(x => (x.Parent.User, x.Kid.ChildId, x.Access)).ToList();
         _title = string.Join(", ", children.Select(x => x.Kid.Name));
         var files = Services.GetRequiredKeyedService<IFileSystem>(nameof(KidsnoteService));
         var localTime = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(Options.TimeZoneId));
@@ -161,9 +175,9 @@ else
             Token.ThrowIfCancellationRequested();
             var reports = new KidsnoteService(async token =>
                 await Sessions.GetAsync(family.Key.User, family.Key.Auth.EncryptedAuthInfo!, token), files);
-            foreach (var (_, kid) in family)
+            foreach (var (_, kid, access) in family)
             {
-                var source = new Source(kid, reports);
+                var source = new Source(kid, reports, access);
                 _sources.Add(source);
                 var index = await reports.GetReportIndexAsync(kid.ChildId, Token);
                 foreach (var item in index.Reports)
@@ -207,7 +221,7 @@ else
     private async Task ShowDayAsync(string date)
     {
         await ReadThroughAsync(date);
-        var shown = new List<SingleReport>();
+        var shown = new List<KidsnoteReportDisplay>();
         foreach (var entry in Ordered().Where(e => e.Date == date))
             shown.Add(await LoadAsync(entry, Token));
         _shown = shown;
@@ -215,8 +229,11 @@ else
             new KidsnoteReportIndexItem { ReportId = e.Id, DateWritten = e.Date }).ToList() };
     }
 
-    private static Task<SingleReport> LoadAsync(Entry entry, CancellationToken token) =>
-        entry.Source.Reports.GetSingleReportAsync(entry.Id, entry.Source.Kid.ChildId, token);
+    private static async Task<KidsnoteReportDisplay> LoadAsync(Entry entry, CancellationToken token)
+    {
+        var report = await entry.Source.Reports.GetSingleReportAsync(entry.Id, entry.Source.Kid.ChildId, token);
+        return KidsnoteReportDisplay.ForAccess(report, entry.Source.Access);
+    }
 
     private void NavigateToDate(string date)
     {
@@ -226,11 +243,12 @@ else
 
     private void SelectReport(long id) => NavigateToDate(_entries[id].Date);
 
-    private void OpenViewer((SingleReport Report, int ImageIndex) selection)
+    private Task OpenViewer((KidsnoteReportDisplay Report, int ImageIndex) selection) => RunAsync(async () =>
     {
+        await CheckAccessAsync();
         _viewer = selection;
         _viewerDate = selection.Report.DateWritten;
-    }
+    });
 
     private void ViewerDateChanged(string date)
     {
@@ -250,13 +268,19 @@ else
         if (!_datePending && target >= 0 && target < days.Count) NavigateToDate(days[target]);
     });
 
-    private async Task<SingleReport?> AdjacentAsync(long id, int offset, CancellationToken token)
+    private async Task<KidsnoteReportDisplay?> AdjacentAsync(long id, int offset, CancellationToken token)
     {
-        await CheckAccessAsync();
-        await ReadThroughAsync(_entries[id].Date, includeOlder: offset > 0);
-        var ordered = Ordered().ToList();
-        var next = ordered.FindIndex(e => e.Id == id) + offset;
-        return next >= 0 && next < ordered.Count ? await LoadAsync(ordered[next], token) : null;
+        while (true)
+        {
+            await ReadThroughAsync(_entries[id].Date, includeOlder: offset > 0);
+            var ordered = Ordered().ToList();
+            var next = ordered.FindIndex(e => e.Id == id) + offset;
+            if (next < 0 || next >= ordered.Count) return null;
+
+            var report = await LoadAsync(ordered[next], token);
+            if (report.ReportNote is not null || report.AttachedImages.Count > 0) return report;
+            id = report.Id;
+        }
     }
 
     private Task LoadAllAsync() => RunAsync(async () =>

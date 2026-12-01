@@ -58,6 +58,46 @@ public sealed class KidsnoteFamiliesTest
     }
 
     [Fact]
+    public async Task PreservesLegacyReadersAndPersistsPhotoAccessAtBothScopes()
+    {
+        var childViewer = new UserId("child-photos");
+        var familyViewer = new UserId("family-photos");
+        await files.WriteTextAsync(p => $"{p["ParentPath"]}/kidsnote.parent.json", """
+            {
+              "User": "parent", "Partners": ["partner"], "AllowedList": ["viewer"],
+              "Auth": { "EncryptedAuthInfo": "encrypted" },
+              "Kids": [
+                { "ChildId": 1, "NicknameForUrl": "hong", "AllowedList": ["child-photos"] },
+                { "ChildId": 2, "NicknameForUrl": "soo" }
+              ]
+            }
+            """);
+
+        var legacy = (await families.ReadAsync()).Single();
+        legacy.GetReadAccess(viewer, legacy.Kids[1]).Should().Be(KidsnoteReadAccess.ReportsAndPhotos);
+        legacy.GetReadAccess(childViewer, legacy.Kids[0]).Should().Be(KidsnoteReadAccess.ReportsAndPhotos);
+        legacy.CanRead(familyViewer, legacy.Kids[0]).Should().BeFalse();
+
+        await families.UpdateAsync(owner, legacy, family =>
+        {
+            family.Kids[0].AllowedList.Remove(childViewer);
+            family.Kids[0].PhotoOnlyList.Add(childViewer);
+            family.PhotoOnlyList.AddRange([familyViewer, viewer]);
+        });
+
+        var saved = (await families.ReadAsync()).Single();
+        var first = saved.Kids[0];
+        var second = saved.Kids[1];
+        saved.CanRead(childViewer, first).Should().BeTrue();
+        saved.CanManage(childViewer).Should().BeFalse();
+        saved.GetReadAccess(childViewer, first).Should().Be(KidsnoteReadAccess.PhotosOnly);
+        saved.GetReadAccess(childViewer, second).Should().Be(KidsnoteReadAccess.None);
+        saved.GetReadAccess(familyViewer, second).Should().Be(KidsnoteReadAccess.PhotosOnly);
+        saved.GetReadAccess(viewer, first).Should().Be(KidsnoteReadAccess.ReportsAndPhotos);
+        saved.GetReadAccess(partner.Id, first).Should().Be(KidsnoteReadAccess.ReportsAndPhotos);
+    }
+
+    [Fact]
     public async Task StoredConnectionUsesCurrentCredentialsAndRejectsRevokedManager()
     {
         var family = Family(owner, "hong");

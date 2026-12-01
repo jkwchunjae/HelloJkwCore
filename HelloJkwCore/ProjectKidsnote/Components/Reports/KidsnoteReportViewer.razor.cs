@@ -9,10 +9,11 @@ public partial class KidsnoteReportViewer
 {
     private const int TransitionDurationMilliseconds = 160;
 
-    [Parameter, EditorRequired] public SingleReport InitialReport { get; set; } = null!;
+    [Parameter, EditorRequired] public KidsnoteReportDisplay InitialReport { get; set; } = null!;
     [Parameter, EditorRequired] public int InitialImageIndex { get; set; }
+    [Parameter, EditorRequired] public Func<Task> CheckAccess { get; set; } = null!;
     [Parameter, EditorRequired]
-    public Func<long, int, CancellationToken, Task<SingleReport?>>
+    public Func<long, int, CancellationToken, Task<KidsnoteReportDisplay?>>
         LoadAdjacentReport { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback OnClosed { get; set; }
     [Parameter] public EventCallback<string> OnDateChanged { get; set; }
@@ -22,7 +23,7 @@ public partial class KidsnoteReportViewer
     private DotNetObjectReference<KidsnoteReportViewer>? _dotNetReference;
     private IJSObjectReference? _module;
     private IJSObjectReference? _viewerInterop;
-    private SingleReport _currentReport = null!;
+    private KidsnoteReportDisplay _currentReport = null!;
     private KidsnoteViewerItemKind _itemKind = KidsnoteViewerItemKind.Photo;
     private int _imageIndex;
     private bool _isTransitioning;
@@ -86,6 +87,7 @@ public partial class KidsnoteReportViewer
 
         try
         {
+            await CheckAccess();
             var destination = await ResolveDestinationAsync(
                 direction,
                 _disposeTokenSource.Token);
@@ -162,50 +164,29 @@ public partial class KidsnoteReportViewer
                     KidsnoteViewerItemKind.Photo,
                     0);
             }
-
-            var olderReport = await LoadAdjacentReport(
-                _currentReport.Id,
-                1,
-                cancellationToken);
-            return olderReport is null
-                ? null
-                : new(
-                    olderReport,
-                    KidsnoteViewerItemKind.Text,
-                    0);
         }
-
-        if (_itemKind == KidsnoteViewerItemKind.Photo)
+        else if (_itemKind == KidsnoteViewerItemKind.Photo)
         {
-            return _imageIndex > 0
-                ? new(
-                    _currentReport,
-                    KidsnoteViewerItemKind.Photo,
-                    _imageIndex - 1)
-                : new(
-                    _currentReport,
-                    KidsnoteViewerItemKind.Text,
-                    0);
+            if (_imageIndex > 0)
+                return new(_currentReport, KidsnoteViewerItemKind.Photo, _imageIndex - 1);
+            if (_currentReport.ReportNote is not null)
+                return new(_currentReport, KidsnoteViewerItemKind.Text, 0);
         }
 
-        var newerReport = await LoadAdjacentReport(
+        var adjacent = await LoadAdjacentReport(
             _currentReport.Id,
-            -1,
+            direction,
             cancellationToken);
-        if (newerReport is null)
+        if (adjacent is null)
         {
             return null;
         }
 
-        return newerReport.AttachedImages.Count > 0
-            ? new(
-                newerReport,
-                KidsnoteViewerItemKind.Photo,
-                newerReport.AttachedImages.Count - 1)
-            : new(
-                newerReport,
-                KidsnoteViewerItemKind.Text,
-                0);
+        if (adjacent.ReportNote is not null && (direction > 0 || adjacent.AttachedImages.Count == 0))
+            return new(adjacent, KidsnoteViewerItemKind.Text, 0);
+
+        var imageIndex = direction > 0 ? 0 : adjacent.AttachedImages.Count - 1;
+        return new(adjacent, KidsnoteViewerItemKind.Photo, imageIndex);
     }
 
     private async Task HandleKeyDown(KeyboardEventArgs eventArgs)
@@ -270,7 +251,7 @@ public partial class KidsnoteReportViewer
     }
 
     private sealed record KidsnoteViewerDestination(
-        SingleReport Report,
+        KidsnoteReportDisplay Report,
         KidsnoteViewerItemKind ItemKind,
         int ImageIndex);
 }
