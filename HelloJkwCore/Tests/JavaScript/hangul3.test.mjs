@@ -96,9 +96,41 @@ function practiceInput(layout, target) {
             listeners.keydown({ key: code, code, ...options, preventDefault() { handled = true; } });
             return handled;
         },
+        release(code) { listeners.keyup({ code }); },
+        chord(keys) {
+            const codes = Array.from(keys, key => "Key" + key.toUpperCase());
+            for (const code of codes) assert.ok(this.press(code));
+            for (const code of codes.reverse()) this.release(code);
+        },
     };
     bindInput(input, { layout: () => layout, target: () => target, changed() {} });
     return input;
+}
+
+for (const layout of ["390", "391"]) {
+    test(layout + " 자유 입력에서 키를 모두 뗀 뒤 모아친 글자를 앞 음절과 구별한다", () => {
+        for (const [first, second, expected] of [
+            ["fk", "kf", "가가"], ["kv", "fj", "고아"], ["kf", "sfh", "가난"],
+            ["hf", "skf", "나간"], ["kf", "akf", "가강"], ["kfw", "xfk", "갈각"],
+        ]) {
+            const input = practiceInput(layout, "");
+            input.chord(first);
+            input.chord(second);
+            assert.equal(input.value, expected);
+        }
+    });
+
+    test(layout + " 한 타씩 누르거나 받침과 겹모음을 나중에 더해도 한 글자로 조합한다", () => {
+        for (const [groups, expected] of [
+            [["f", "s", "m"], "한"], [["k", "f", "s"], "간"], [["kf", "s"], "간"],
+            [["kv", "f"], "과"], [["kv", "fx"], "곽"], [["kf", "wx"], "갉"],
+            [["fk", "k"], "까"], [["kf", "s", "fh"], "간나"],
+        ]) {
+            const input = practiceInput(layout, "");
+            for (const group of groups) input.chord(group);
+            assert.equal(input.value, expected);
+        }
+    });
 }
 
 test("연습 중 다음 글자의 받침이 앞 글자에 붙지 않는다", () => {

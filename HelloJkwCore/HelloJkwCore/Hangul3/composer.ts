@@ -20,6 +20,11 @@ export class Composer {
     // 한 음절에 대해서만 키를 누를 때마다 조합 상태를 보관한다.
     private history: Syllable[] = [];
 
+    get isSyllable(): boolean {
+        const current = this.history.at(-1);
+        return !!(current?.initial && current.vowel);
+    }
+
     get text(): string {
         const { initial, vowel, final } = this.history.at(-1) ?? empty;
         if (!initial || !vowel) return initial + vowel + final;

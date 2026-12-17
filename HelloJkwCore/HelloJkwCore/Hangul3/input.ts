@@ -1,5 +1,5 @@
 import { Composer } from "./composer.js";
-import { lookup, physicalKey, type Layout } from "./keyboard.js";
+import { lookup, physicalKey, type Layout, type Stroke } from "./keyboard.js";
 
 interface InputOptions {
     layout(): Layout;
@@ -8,17 +8,56 @@ interface InputOptions {
 }
 
 export function bindInput(input: HTMLInputElement, options: InputOptions) {
-    const composer = new Composer();
+    let composer = new Composer();
     let start = 0;
+    const held = new Set<string>();
+    let boundary: { start: number; previous: string; next: Composer } | undefined;
+
+    function resetChord() {
+        held.clear();
+        boundary = undefined;
+    }
 
     function commit() {
+        resetChord();
         composer.flush();
         options.changed(null);
+    }
+
+    function compose(code: string, stroke: Stroke): string {
+        const target = options.target();
+        if (target || stroke.part === "literal") {
+            resetChord();
+            const matched = composer.text === target[start] ? composer.flush() : "";
+            return matched + composer.push(stroke);
+        }
+
+        // 키를 모두 뗀 뒤에도 한 타씩 입력한 받침은 앞 음절에 붙일 수 있다.
+        // 겹쳐 누른 키만으로 새 음절이 만들어지면 그때 경계를 확정한다.
+        if (!held.size && composer.isSyllable) {
+            boundary = { start, previous: composer.text, next: new Composer() };
+        }
+        held.add(code);
+        if (boundary) {
+            if (boundary.next.push(stroke)) {
+                boundary = undefined;
+            } else if (boundary.next.isSyllable) {
+                const { start: previousStart, previous, next } = boundary;
+                boundary = undefined;
+                composer = next;
+                start = previousStart;
+                return previous;
+            }
+        }
+        return composer.push(stroke);
     }
 
     input.addEventListener("blur", commit);
     input.addEventListener("pointerdown", commit);
     input.addEventListener("input", commit);
+    input.addEventListener("keyup", event => {
+        if (held.delete(event.code) && !held.size) boundary = undefined;
+    });
     input.addEventListener("keydown", event => {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
             commit();
@@ -26,18 +65,24 @@ export function bindInput(input: HTMLInputElement, options: InputOptions) {
         }
         const from = input.selectionStart!;
         const to = input.selectionEnd!;
-        if (from !== to || from !== start + composer.text.length) composer.flush();
+        if (from !== to || from !== start + composer.text.length) {
+            resetChord();
+            composer.flush();
+        }
 
         const key = physicalKey(event.code, event.shiftKey);
         const stroke = key && lookup(options.layout(), key);
         if (event.key === "Backspace" && composer.text) {
+            resetChord();
             composer.backspace();
             input.setRangeText(composer.text, start, to, "end");
         } else if (stroke) {
-            // 연습 문장의 음절 경계에서는 다음 글자의 받침을 먼저 쳐도 앞 글자에 붙이지 않는다.
-            if (composer.text === options.target()[start]) composer.flush();
+            if (event.repeat && held.has(event.code)) {
+                event.preventDefault();
+                return;
+            }
             if (!composer.text) start = from;
-            const committed = composer.push(stroke);
+            const committed = compose(event.code, stroke);
             input.setRangeText(committed + composer.text, start, to, "end");
             start += committed.length;
         } else {
