@@ -73,6 +73,8 @@ export function initialize(root: HTMLElement) {
         input.value = "";
         root.querySelector<HTMLElement>("#lesson")!.hidden = !lesson;
         root.querySelector<HTMLElement>("#actions")!.hidden = !lesson;
+        root.querySelector<HTMLElement>("#lesson-tip")!.hidden = !lesson;
+        root.querySelector<HTMLElement>("#free-tip")!.hidden = !!lesson;
         root.querySelector("#topic")!.textContent = lesson?.topic ?? "";
         root.querySelector("#goal")!.textContent = lesson?.goal ?? "";
         root.querySelector("#position")!.textContent = (index + 1) + " / " + list.length;
