@@ -5,7 +5,7 @@
     --line: var(--mud-palette-lines-inputs);
 }
 
-header {
+header, .row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -19,14 +19,14 @@ h1 {
     font-weight: 700;
 }
 
-input, select, kbd {
+input, select, button, kbd {
     color: inherit;
     background: var(--mud-palette-surface);
     border: 1px solid var(--line);
     border-radius: 0.5rem;
 }
 
-select {
+select, button {
     padding: 0.55rem 0.8rem;
     cursor: pointer;
 }
@@ -37,7 +37,7 @@ input {
     font-size: clamp(1.1rem, 3vw, 1.6rem);
 }
 
-input:focus, select:focus-visible {
+input:focus, select:focus-visible, button:focus-visible {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: 1px;
 }
@@ -67,4 +67,84 @@ img {
     display: block;
     width: 100%;
     border-radius: 0.5rem;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.exercise {
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--mud-palette-surface);
+}
+
+.row {
+    margin: 0;
+}
+
+.row[hidden] {
+    display: none;
+}
+
+#topic {
+    color: var(--mud-palette-primary);
+}
+
+#position, #actions {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#goal {
+    margin: 0.4rem 0 1.25rem;
+}
+
+#sentence {
+    margin-bottom: 1rem;
+    font-size: clamp(1.1rem, 3vw, 1.6rem);
+    font-weight: 600;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+#sentence ::deep .correct {
+    color: var(--mud-palette-success-darken);
+}
+
+#sentence ::deep .current {
+    border-bottom: 3px solid var(--mud-palette-primary);
+}
+
+#sentence ::deep .wrong {
+    color: var(--mud-palette-error);
+    border-bottom: 3px dotted currentColor;
+}
+
+#actions {
+    margin-top: 1rem;
+}
+
+#feedback {
+    white-space: pre-wrap;
+    font-weight: 600;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+button:enabled:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+button.ready {
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
 }

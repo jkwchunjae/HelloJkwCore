@@ -6,14 +6,38 @@
 <section class="typing" lang="ko" @ref="root">
     <header>
         <h1>세벌식 타자연습</h1>
-        <select id="typing-layout" aria-label="세벌식 자판">
-            <option value="390">세벌식 390</option>
-            <option value="391">세벌식 최종 391</option>
-        </select>
+        <div class="controls">
+            <select id="typing-layout" aria-label="세벌식 자판">
+                <option value="390">세벌식 390</option>
+                <option value="391">세벌식 최종 391</option>
+            </select>
+            <select id="typing-topic" aria-label="연습 주제">
+                <option value="all">전체 연습</option>
+                <option value="free">자유 입력</option>
+            </select>
+        </div>
     </header>
 
-    <input type="text" disabled autocomplete="off" spellcheck="false" aria-label="세벌식 입력"
-           placeholder="영문 상태에서 입력하세요" />
+    <div class="exercise">
+        <div id="lesson">
+            <div class="row">
+                <strong id="topic"></strong>
+                <span id="position"></span>
+            </div>
+            <p id="goal"></p>
+            <div id="sentence"></div>
+        </div>
+        <input type="text" disabled autocomplete="off" spellcheck="false" aria-label="세벌식 입력"
+               aria-describedby="sentence feedback" placeholder="영문 상태에서 입력하세요" />
+        <div class="row" id="actions">
+            <div id="feedback" role="status"></div>
+            <div class="controls">
+                <button type="button" id="previous">이전</button>
+                <button type="button" id="retry">다시 쓰기</button>
+                <button type="button" id="next">다음</button>
+            </div>
+        </div>
+    </div>
     <p>모아치기로 ‘한’을 써 보세요. <kbd>F</kbd> ㅏ → <kbd>S</kbd> ㄴ → <kbd>M</kbd> ㅎ 순서로 눌러도 됩니다.</p>
     <details open>
         <summary>자판 보기</summary>
