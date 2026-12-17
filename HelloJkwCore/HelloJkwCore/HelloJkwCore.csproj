@@ -24,12 +24,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Update="tsconfig.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <TypingSource Include="Hangul3/*.ts" />
     <Content Remove="wwwroot/js/hangul3/*.js" />
     <Content Include="@(TypingSource->'wwwroot/js/hangul3/%(Filename).js')" />
   </ItemGroup>
 
   <Target Name="BuildTypingScripts" BeforeTargets="ResolveProjectStaticWebAssets"
-          DependsOnTargets="CheckFileSystemCaseSensitive;FindConfigFiles;CompileTypeScriptWithTSConfig" />
+          DependsOnTargets="CheckFileSystemCaseSensitive;FindConfigFiles;TypeScriptDeleteOutputFromOtherConfigs;CompileTypeScriptWithTSConfig" />
 
 </Project>
