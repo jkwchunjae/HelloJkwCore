@@ -5,7 +5,11 @@ export function initialize(root: HTMLElement) {
     const input = root.querySelector("input")!;
     const layout = root.querySelector<HTMLSelectElement>("#typing-layout")!;
     const image = root.querySelector("img")!;
-    const commit = bindInput(input, () => layout.value as Layout);
+    const commit = bindInput(input, {
+        layout: () => layout.value as Layout,
+        target: () => "",
+        changed: () => {},
+    });
 
     layout.addEventListener("change", () => {
         commit();

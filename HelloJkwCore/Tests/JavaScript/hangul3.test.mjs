@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Composer, keysForCharacter } from "../../HelloJkwCore/wwwroot/js/hangul3/composer.js";
+import { bindInput } from "../../HelloJkwCore/wwwroot/js/hangul3/input.js";
 import { lessons } from "../../HelloJkwCore/wwwroot/js/hangul3/lessons.js";
 import { lookup, physicalKey } from "../../HelloJkwCore/wwwroot/js/hangul3/keyboard.js";
 
@@ -76,6 +77,65 @@ test("두 자판의 글자별 힌트로 연습 문장을 끝까지 입력할 수
         for (const { sentence } of lessons) {
             const keys = [...sentence].flatMap(char => keysForCharacter(layout, char));
             assert.equal(type(keys, layout), sentence);
+        }
+    }
+});
+
+function practiceInput(layout, target) {
+    const listeners = {};
+    const input = {
+        value: "", selectionStart: 0, selectionEnd: 0,
+        addEventListener(name, listener) { listeners[name] = listener; },
+        setRangeText(text, start, end, mode) {
+            assert.equal(mode, "end");
+            this.value = this.value.slice(0, start) + text + this.value.slice(end);
+            this.selectionStart = this.selectionEnd = start + text.length;
+        },
+        press(code, options = {}) {
+            let handled = false;
+            listeners.keydown({ key: code, code, ...options, preventDefault() { handled = true; } });
+            return handled;
+        },
+    };
+    bindInput(input, { layout: () => layout, target: () => target, changed() {} });
+    return input;
+}
+
+test("연습 중 다음 글자의 받침이 앞 글자에 붙지 않는다", () => {
+    const input = practiceInput("390", "나간");
+    for (const code of ["KeyH", "KeyF", "KeyS", "KeyF", "KeyK"]) assert.ok(input.press(code));
+    assert.equal(input.value, "나간");
+    assert.ok(input.press("Backspace"));
+    assert.equal(input.value, "나ㅏㄴ");
+    assert.ok(input.press("KeyK"));
+    assert.equal(input.value, "나간");
+    assert.equal(input.press("KeyA", { ctrlKey: true }), false);
+    assert.equal(input.press("Tab"), false);
+    input.selectionStart = 0;
+    for (const code of ["KeyF", "KeyS", "KeyM"]) input.press(code);
+    assert.equal(input.value, "한");
+});
+
+test("문장별 힌트와 모아치기 순서대로 물리 키를 눌러 문장을 완성한다", () => {
+    const codes = [
+        ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", letter => "Key" + letter),
+        ...Array.from("0123456789", digit => "Digit" + digit),
+        "Space", "Period", "Comma", "Slash", "Semicolon", "Quote",
+    ];
+    const events = new Map();
+    for (const code of codes) {
+        for (const shiftKey of [true, false]) events.set(physicalKey(code, shiftKey), { code, shiftKey });
+    }
+    for (const layout of ["390", "391"]) {
+        for (const { sentence, order } of lessons) {
+            const input = practiceInput(layout, sentence);
+            for (const char of sentence) {
+                for (const key of keysForCharacter(layout, char, order)) {
+                    const { code, shiftKey } = events.get(key);
+                    assert.ok(input.press(code, { shiftKey }));
+                }
+            }
+            assert.equal(input.value, sentence);
         }
     }
 });
