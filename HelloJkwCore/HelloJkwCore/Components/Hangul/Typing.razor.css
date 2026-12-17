@@ -1,0 +1,70 @@
+.typing {
+    max-width: 960px;
+    margin: 1rem auto 3rem;
+    color: var(--mud-palette-text-primary);
+    --line: var(--mud-palette-lines-inputs);
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+input, select, kbd {
+    color: inherit;
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+}
+
+select {
+    padding: 0.55rem 0.8rem;
+    cursor: pointer;
+}
+
+input {
+    width: 100%;
+    padding: 0.7rem 1rem;
+    font-size: clamp(1.1rem, 3vw, 1.6rem);
+}
+
+input:focus, select:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+p, summary {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.9rem;
+    margin: 1rem 0;
+    line-height: 1.8;
+    word-break: keep-all;
+}
+
+kbd {
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.25rem;
+}
+
+details {
+    border-top: 1px solid var(--line);
+}
+
+summary {
+    cursor: pointer;
+}
+
+img {
+    display: block;
+    width: 100%;
+    border-radius: 0.5rem;
+}

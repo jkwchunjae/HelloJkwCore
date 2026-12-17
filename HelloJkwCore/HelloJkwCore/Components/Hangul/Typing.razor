@@ -1,103 +1,34 @@
-@inherits JkwPageBase
-@using Hangul3
 @page "/typing"
-@implements IAsyncDisposable
+@inherits JkwPageBase
 
 <PageTitle>세벌식 타자연습</PageTitle>
 
-<p>최근 입력된 키: @string.Join(", ", lastKey)</p>
+<section class="typing" lang="ko" @ref="root">
+    <header>
+        <h1>세벌식 타자연습</h1>
+        <select id="typing-layout" aria-label="세벌식 자판">
+            <option value="390">세벌식 390</option>
+            <option value="391">세벌식 최종 391</option>
+        </select>
+    </header>
 
-<Hangul3SingleInput @ref="hangul3Input" FontSize="15px" @bind-Value="value"
-    Hangul3Type="Hangul3Type"
-    Hangul3TypeChanged="OnHangulTypeChanged"
-    />
-
-@if (!string.IsNullOrEmpty(hangul3KeyboardImage))
-{
-    <div>
-        <MudImage Src="@hangul3KeyboardImage" Alt="세벌식 타자연습 예시" Class="my-4"/>
-    </div>
-}
+    <input type="text" disabled autocomplete="off" spellcheck="false" aria-label="세벌식 입력"
+           placeholder="영문 상태에서 입력하세요" />
+    <p>모아치기로 ‘한’을 써 보세요. <kbd>F</kbd> ㅏ → <kbd>S</kbd> ㄴ → <kbd>M</kbd> ㅎ 순서로 눌러도 됩니다.</p>
+    <details open>
+        <summary>자판 보기</summary>
+        <img src="/images/hangul3/세벌식_390.webp" alt="세벌식 390 자판" />
+    </details>
+</section>
 
 @code {
-    private List<string> lastKey = new List<string>();
-    private string value = "세벌식을 입력해보세요!";
-
-    private Hangul3SingleInput? hangul3Input;
-    DotNetObjectReference<Typing>? objRef;
-    Hangul3Type Hangul3Type = Hangul3Type.세벌식_390;
-    string hangul3KeyboardImage = string.Empty;
+    private ElementReference root;
 
     protected override async Task OnPageAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            objRef = DotNetObjectReference.Create(this);
-            await Js.InvokeVoidAsync("keyListener.initialize", objRef);
+        if (!firstRender) return;
 
-            SetKeyboardImage(Hangul3Type);
-            StateHasChanged();
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await Js.InvokeVoidAsync("console.log", "typingPage.dispose");
-        try
-        {
-            if (hangul3Input != null)
-            {
-                await Js.InvokeVoidAsync("console.log", "disposing hangul3Input");
-                await hangul3Input.DisposeAsync();
-            }
-            if (objRef != null)
-            {
-                await Js.InvokeVoidAsync("keyListener.dispose", objRef, "typingPage");
-                objRef.Dispose();
-            }
-        }
-        catch
-        {
-            // 무시
-        }
-    }
-
-    [JSInvokable]
-    public void OnKeyDown(string key)
-    {
-        if (!lastKey.Contains(key))
-        {
-            lastKey.Add(key);
-        }
-        StateHasChanged();
-    }
-
-    [JSInvokable]
-    public void OnKeyUp(string key)
-    {
-        lastKey.Remove(key);
-        StateHasChanged();
-    }
-
-    public void OnHangulTypeChanged(Hangul3Type hangul3Type)
-    {
-        Hangul3Type = hangul3Type;
-        SetKeyboardImage(hangul3Type);
-    }
-
-    public void SetKeyboardImage(Hangul3Type hangul3Type)
-    {
-        if (hangul3Type == Hangul3Type.세벌식_390)
-        {
-            hangul3KeyboardImage = "/images/hangul3/세벌식_390.webp";
-        }
-        else if (hangul3Type == Hangul3Type.세벌식_최종_391)
-        {
-            hangul3KeyboardImage = "/images/hangul3/세벌식_최종_391.webp";
-        }
-        else
-        {
-            hangul3KeyboardImage = string.Empty;
-        }
+        await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/hangul3/typing.js");
+        await module.InvokeVoidAsync("initialize", root);
     }
 }
