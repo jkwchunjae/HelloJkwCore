@@ -11,7 +11,12 @@ export function bindInput(input: HTMLInputElement, options: InputOptions) {
     let composer = new Composer();
     let start = 0;
     const held = new Set<string>();
-    let boundary: { start: number; previous: string; next: Composer } | undefined;
+    let boundary: {
+        start: number;
+        previous: string;
+        next: Composer;
+        singleKey?: string;
+    } | undefined;
 
     function resetChord() {
         held.clear();
@@ -34,8 +39,13 @@ export function bindInput(input: HTMLInputElement, options: InputOptions) {
 
         // 키를 모두 뗀 뒤에도 한 타씩 입력한 받침은 앞 음절에 붙일 수 있다.
         // 겹쳐 누른 키만으로 새 음절이 만들어지면 그때 경계를 확정한다.
-        if (!held.size && composer.isSyllable) {
-            boundary = { start, previous: composer.text, next: new Composer() };
+        // ㄲ처럼 같은 키를 연달아 치려면 첫 타를 반드시 떼야 한다.
+        if (!held.size && boundary?.singleKey !== code) {
+            boundary = composer.isSyllable
+                ? { start, previous: composer.text, next: new Composer(), singleKey: code }
+                : undefined;
+        } else if (boundary) {
+            boundary.singleKey = undefined;
         }
         held.add(code);
         if (boundary) {
@@ -55,9 +65,7 @@ export function bindInput(input: HTMLInputElement, options: InputOptions) {
     input.addEventListener("blur", commit);
     input.addEventListener("pointerdown", commit);
     input.addEventListener("input", commit);
-    input.addEventListener("keyup", event => {
-        if (held.delete(event.code) && !held.size) boundary = undefined;
-    });
+    input.addEventListener("keyup", event => held.delete(event.code));
     input.addEventListener("keydown", event => {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
             commit();

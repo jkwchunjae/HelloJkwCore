@@ -97,6 +97,7 @@ function practiceInput(layout, target) {
             return handled;
         },
         release(code) { listeners.keyup({ code }); },
+        blur() { listeners.blur(); },
         chord(keys) {
             const codes = Array.from(keys, key => "Key" + key.toUpperCase());
             for (const code of codes) assert.ok(this.press(code));
@@ -131,7 +132,54 @@ for (const layout of ["390", "391"]) {
             assert.equal(input.value, expected);
         }
     });
+
+    test(layout + " 된소리와 쌍받침을 위해 같은 키를 떼고 다시 누른다", () => {
+        for (const [groups, expected] of [
+            [["fk", "k", "kf"], "가까"], [["kf", "q", "qdj"], "가있"],
+            [["kfx", "xfk"], "각각"], [["kf", "x", "x"], "갂"],
+        ]) {
+            const input = practiceInput(layout, "");
+            for (const group of groups) input.chord(group);
+            assert.equal(input.value, expected);
+        }
+    });
 }
+
+test("모아치는 중에 한 키씩 떼도 남은 키가 연결되며 한 타씩 지울 수 있다", () => {
+    const input = practiceInput("390", "");
+    input.chord("kf");
+    input.press("KeyS");
+    assert.equal(input.value, "간");
+    input.press("KeyS", { repeat: true });
+    assert.equal(input.value, "간");
+    input.press("KeyF");
+    input.release("KeyS");
+    input.press("KeyH");
+    input.release("KeyF");
+    input.release("KeyH");
+    assert.equal(input.value, "가난");
+    for (const expected of ["가ㅏㄴ", "가ㄴ", "가"]) {
+        input.press("Backspace");
+        assert.equal(input.value, expected);
+    }
+});
+
+test("포커스를 잃거나 커서를 옮기면 이전 키와 이어서 조합하지 않는다", () => {
+    const input = practiceInput("391", "");
+    input.chord("kf");
+    input.press("KeyS");
+    input.blur();
+    input.chord("fh");
+    assert.equal(input.value, "간나");
+    input.selectionStart = input.selectionEnd = 0;
+    input.chord("kf");
+    input.chord("sfh");
+    assert.equal(input.value, "가난간나");
+    input.press("KeyX");
+    input.selectionStart = input.selectionEnd = input.value.length;
+    input.chord("fk");
+    assert.equal(input.value, "가난ㄱ간나가");
+});
 
 test("연습 중 다음 글자의 받침이 앞 글자에 붙지 않는다", () => {
     const input = practiceInput("390", "나간");
