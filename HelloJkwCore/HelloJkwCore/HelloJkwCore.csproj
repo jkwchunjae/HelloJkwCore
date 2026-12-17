@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="5.9.3" PrivateAssets="all" />
     <PackageReference Include="AspNet.Security.OAuth.KakaoTalk" Version="9.4.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.7" />
     <PackageReference Include="TableViewer.MudBlazor" Version="0.4.1" />
@@ -21,5 +22,14 @@
     <ProjectReference Include="..\GameLibra\GameLibra.csproj" />
     <ProjectReference Include="..\ProjectWorldCup\ProjectWorldCup.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <TypingSource Include="Hangul3/*.ts" />
+    <Content Remove="wwwroot/js/hangul3/*.js" />
+    <Content Include="@(TypingSource->'wwwroot/js/hangul3/%(Filename).js')" />
+  </ItemGroup>
+
+  <Target Name="BuildTypingScripts" BeforeTargets="ResolveProjectStaticWebAssets"
+          DependsOnTargets="CheckFileSystemCaseSensitive;FindConfigFiles;CompileTypeScriptWithTSConfig" />
 
 </Project>

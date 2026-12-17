@@ -358,3 +358,5 @@ HelloJkwCore/HelloJkwCore2/fs/
 .DS_Store
 
 my-tetration/
+# TypeScript build output
+/HelloJkwCore/HelloJkwCore/wwwroot/js/hangul3/

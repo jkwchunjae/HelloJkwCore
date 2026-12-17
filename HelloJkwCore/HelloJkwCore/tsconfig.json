@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "strict": true,
+    "noEmitOnError": true,
+    "rootDir": "Hangul3",
+    "outDir": "wwwroot/js/hangul3"
+  },
+  "include": ["Hangul3/*.ts"]
+}
