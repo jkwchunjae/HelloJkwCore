@@ -1,4 +1,4 @@
-import type { Part, Stroke } from "./keyboard.js";
+import { keyFor, type Layout, type Part, type Stroke } from "./keyboard.js";
 
 const initials = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 const vowels = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
@@ -54,4 +54,24 @@ export class Composer {
         this.history.push({ ...current, [part]: combined });
         return "";
     }
+}
+
+// 연습 힌트도 입력기와 같은 자판 및 겹자모 규칙을 사용한다.
+export function keysForCharacter(layout: Layout, char: string, order: Part[] = ["initial", "vowel", "final"]): string[] {
+    const offset = char.charCodeAt(0) - 0xac00;
+    if (offset < 0 || offset >= 11172) {
+        const key = keyFor(layout, "literal", char);
+        return key ? [key] : [];
+    }
+
+    const parts = {
+        initial: initials[Math.floor(offset / 588)],
+        vowel: vowels[Math.floor(offset / 28) % 21],
+        final: offset % 28 ? finals[offset % 28] : "",
+    };
+    return order.flatMap(part => {
+        const value = parts[part];
+        const pair = Object.keys(pairs[part]).find(pair => pairs[part][pair] === value);
+        return [...(pair ?? value)].map(component => keyFor(layout, part, component)!);
+    });
 }

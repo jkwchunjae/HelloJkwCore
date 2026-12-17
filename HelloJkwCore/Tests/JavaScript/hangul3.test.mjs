@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Composer } from "../../HelloJkwCore/wwwroot/js/hangul3/composer.js";
+import { Composer, keysForCharacter } from "../../HelloJkwCore/wwwroot/js/hangul3/composer.js";
+import { lessons } from "../../HelloJkwCore/wwwroot/js/hangul3/lessons.js";
 import { lookup, physicalKey } from "../../HelloJkwCore/wwwroot/js/hangul3/keyboard.js";
 
 function type(keys, layout = "390", composer = new Composer()) {
@@ -68,4 +69,13 @@ test("물리 키 위치와 Shift로 자판을 구별한다", () => {
     assert.equal(physicalKey("Tab", false), undefined);
     assert.equal(type("kf!", "390"), "갖");
     assert.equal(type("kf!", "391"), "갂");
+});
+
+test("두 자판의 글자별 힌트로 연습 문장을 끝까지 입력할 수 있다", () => {
+    for (const layout of ["390", "391"]) {
+        for (const { sentence } of lessons) {
+            const keys = [...sentence].flatMap(char => keysForCharacter(layout, char));
+            assert.equal(type(keys, layout), sentence);
+        }
+    }
 });

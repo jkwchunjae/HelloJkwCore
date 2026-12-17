@@ -47,3 +47,10 @@ export function physicalKey(code: string, shift: boolean): string | undefined {
 export function lookup(layout: Layout, key: string): Stroke | undefined {
     return layouts[layout][key];
 }
+
+export function keyFor(layout: Layout, part: Stroke["part"], value: string): string | undefined {
+    return Object.keys(layouts[layout]).find(key => {
+        const stroke = layouts[layout][key];
+        return stroke.part === part && stroke.value === value;
+    });
+}
