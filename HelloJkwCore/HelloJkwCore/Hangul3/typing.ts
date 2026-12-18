@@ -1,6 +1,7 @@
 import { keysForCharacter } from "./composer.js";
 import { bindInput } from "./input.js";
 import type { Layout } from "./keyboard.js";
+import { bindSound } from "./sound.js";
 import { lessons } from "./lessons.js";
 
 function keyLabel(key: string): string {
@@ -12,7 +13,7 @@ function keyLabel(key: string): string {
 }
 
 export function initialize(root: HTMLElement) {
-    const input = root.querySelector("input")!;
+    const input = root.querySelector<HTMLInputElement>('input[type="text"]')!;
     const layout = root.querySelector<HTMLSelectElement>("#typing-layout")!;
     const topic = root.querySelector<HTMLSelectElement>("#typing-topic")!;
     const image = root.querySelector("img")!;
@@ -111,5 +112,6 @@ export function initialize(root: HTMLElement) {
             next.click();
         }
     });
+    bindSound(root, input);
     show(0);
 }
