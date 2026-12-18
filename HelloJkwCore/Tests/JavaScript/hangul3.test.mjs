@@ -81,7 +81,7 @@ test("두 자판의 글자별 힌트로 연습 문장을 끝까지 입력할 수
     }
 });
 
-function practiceInput(layout, target) {
+function practiceInput(layout, target, advance = () => assert.fail("예상하지 않은 문장 이동")) {
     const listeners = {};
     const input = {
         value: "", selectionStart: 0, selectionEnd: 0,
@@ -93,7 +93,7 @@ function practiceInput(layout, target) {
         },
         press(code, options = {}) {
             let handled = false;
-            listeners.keydown({ key: code, code, ...options, preventDefault() { handled = true; } });
+            listeners.keydown({ key: code, code, shiftKey: false, ...options, preventDefault() { handled = true; } });
             return handled;
         },
         release(code) { listeners.keyup({ code }); },
@@ -104,9 +104,40 @@ function practiceInput(layout, target) {
             for (const code of codes.reverse()) this.release(code);
         },
     };
-    bindInput(input, { layout: () => layout, target: () => target, changed() {} });
+    bindInput(input, { layout: () => layout, target: () => target, changed() {}, advance });
     return input;
 }
+
+test("문장을 완성한 뒤 Space와 Enter는 한 번만 다음 문장으로 이동한다", () => {
+    for (const code of ["Space", "Enter"]) {
+        let count = 0;
+        const input = practiceInput("390", "한 글", () => {
+            count++;
+            assert.equal(input.value, "한 글");
+            input.setRangeText("", 0, input.value.length, "end");
+        });
+        input.chord("fsm");
+        input.press("Space", { key: " " });
+        assert.equal(input.value, "한 ");
+        input.chord("kgw");
+        assert.equal(input.press(code, { ctrlKey: true }), false);
+        assert.equal(input.press(code, { isComposing: true }), false);
+        assert.equal(count, 0);
+        assert.ok(input.press(code));
+        assert.ok(input.press(code, { repeat: true }));
+        assert.equal(count, 1);
+        assert.equal(input.value, "");
+    }
+});
+
+test("오타가 있거나 자유 입력 중이면 Space는 공백을 입력한다", () => {
+    for (const target of ["한", ""]) {
+        const input = practiceInput("391", target);
+        input.chord("kf");
+        input.press("Space", { key: " " });
+        assert.equal(input.value, "가 ");
+    }
+});
 
 for (const layout of ["390", "391"]) {
     test(layout + " 자유 입력에서 키를 모두 뗀 뒤 모아친 글자를 앞 음절과 구별한다", () => {

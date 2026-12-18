@@ -30,7 +30,11 @@ export function initialize(root: HTMLElement) {
     let index = 0;
     let target = "";
     const currentLayout = () => layout.value as Layout;
-    const commit = bindInput(input, { layout: currentLayout, target: () => target, changed: update });
+    const commit = bindInput(input, { layout: currentLayout, target: () => target, changed: update, advance });
+
+    function advance() {
+        show((index + 1) % list.length);
+    }
 
     function update(composingAt: number | null) {
         if (!target) return;
@@ -56,7 +60,9 @@ export function initialize(root: HTMLElement) {
         next.textContent = last ? "처음부터" : complete ? "다음 문장" : "건너뛰기";
         next.classList.toggle("ready", complete);
         if (complete) {
-            feedback.textContent = last ? "마지막 문장 성공! Enter로 다시 시작하세요." : "정확해요! Enter로 다음 문장을 시작하세요.";
+            feedback.textContent = last
+                ? "마지막 문장 성공! Space 또는 Enter로 다시 시작하세요."
+                : "정확해요! Space 또는 Enter로 다음 문장을 시작하세요.";
         } else if (first < 0) {
             feedback.textContent = "문장 끝에 더 입력한 글자를 지워 주세요.";
         } else {
@@ -104,14 +110,7 @@ export function initialize(root: HTMLElement) {
     });
     previous.addEventListener("click", () => show(index - 1));
     root.querySelector("#retry")!.addEventListener("click", () => show(index));
-    next.addEventListener("click", () => show((index + 1) % list.length));
-    input.addEventListener("keydown", event => {
-        if (event.key === "Enter" && !event.isComposing && !event.repeat &&
-            !event.ctrlKey && !event.metaKey && !event.altKey && target && input.value === target) {
-            event.preventDefault();
-            next.click();
-        }
-    });
+    next.addEventListener("click", advance);
     bindSound(root, input);
     show(0);
 }

@@ -5,6 +5,7 @@ interface InputOptions {
     layout(): Layout;
     target(): string;
     changed(composingAt: number | null): void;
+    advance(): void;
 }
 
 export function bindInput(input: HTMLInputElement, options: InputOptions) {
@@ -70,6 +71,15 @@ export function bindInput(input: HTMLInputElement, options: InputOptions) {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
             commit();
             return;
+        }
+        // 공백을 삽입하기 전에 문장 완성을 확인한다. 길게 눌러도 다음 문장에 공백을 남기지 않는다.
+        if (event.key === "Enter" || event.code === "Space" || event.key === " ") {
+            const target = options.target();
+            if (target && (event.repeat || input.value === target)) {
+                event.preventDefault();
+                if (!event.repeat) options.advance();
+                return;
+            }
         }
         const from = input.selectionStart!;
         const to = input.selectionEnd!;
