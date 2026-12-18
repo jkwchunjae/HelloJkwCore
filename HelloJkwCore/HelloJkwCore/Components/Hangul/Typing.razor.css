@@ -75,6 +75,12 @@ img {
     gap: 0.5rem;
 }
 
+#sound-message:not(:empty) {
+    margin-bottom: 1rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.9rem;
+}
+
 .exercise {
     padding: clamp(1rem, 3vw, 2rem);
     border: 1px solid var(--line);

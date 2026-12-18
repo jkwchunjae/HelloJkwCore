@@ -41,3 +41,10 @@ TypeScript 입력기는 Node.js가 설치된 환경에서 앱과 함께 빌드�
 `HelloJkwCore/`에서 `dotnet build` 후 `node --test Tests/JavaScript/hangul3.test.mjs`로 두 자판을 검증할 수 있습니다.
 
 
+### 타건음
+
+기본 타건음은 브라우저에서 합성합니다. 개인 타건음을 쓰려면 `타건음 불러오기`에서 JSON 파일을 선택하세요.
+파일은 현재 사이트의 브라우저 저장소에만 저장되며 `개인 타건음 삭제`로 지울 수 있습니다.
+
+개인 타건음 파일은 최대 1MB입니다. `sampleRate`는 44100이고 `clips`에는 `key`, `space`, `enter`, `backspace` 배열이 필요합니다.
+각 배열에는 최대 1초 길이의 소리를 1~16개 넣습니다. 각 소리는 WAV 헤더 없이 모노 16비트 부호 있는 리틀 엔디언 PCM을 Base64로 인코딩한 문자열입니다.

@@ -17,10 +17,15 @@
             </select>
             <select id="typing-sound" aria-label="타건음">
                 <option value="basic">기본 타건음</option>
+                <option value="custom" hidden>개인 타건음</option>
                 <option value="off">타건음 끄기</option>
             </select>
+            <button type="button" id="sound-import" title="이 브라우저에만 저장합니다">타건음 불러오기</button>
+            <input id="sound-file" type="file" accept=".json" hidden />
+            <button type="button" id="sound-remove" hidden>개인 타건음 삭제</button>
         </div>
     </header>
+    <div id="sound-message" role="status"></div>
 
     <div class="exercise">
         <div id="lesson">
